@@ -556,8 +556,9 @@ public class MusicaPlugin extends Plugin {
                 MediaStore.Files.FileColumns.RELATIVE_PATH,
                 MediaStore.Files.FileColumns.VOLUME_NAME
         };
-        String selection = MediaStore.Files.FileColumns.MEDIA_TYPE + " = ?";
-        String[] args = { String.valueOf(MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO) };
+        String selection = "(" + MediaStore.Files.FileColumns.MEDIA_TYPE + " = ? OR "
+                + MediaStore.Files.FileColumns.MIME_TYPE + " LIKE ?)";
+        String[] args = { String.valueOf(MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO), "video/%" };
         try (Cursor cursor = getContext().getContentResolver().query(
                 collection, columns, selection, args, MediaStore.Files.FileColumns._ID + " ASC")) {
             if (cursor == null) return;
