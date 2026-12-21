@@ -57,6 +57,8 @@ import com.getcapacitor.annotation.PermissionCallback;
 })
 public class MusicaPlugin extends Plugin {
 
+    private static final String TAG = "MusicaPlugin";
+
     // ================= seleção nativa de pastas =================
     @PluginMethod
     public void pickFolder(PluginCall call) {
