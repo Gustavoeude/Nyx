@@ -467,6 +467,14 @@ public class MusicaPlugin extends Plugin {
                 if (items.length() == 0) {
                     queryVideoVolume(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, "external", items);
                 }
+                if (items.length() == 0 && volumes != null) {
+                    for (String volume : volumes) {
+                        queryVideoFilesVolume(MediaStore.Files.getContentUri(volume), volume, items);
+                    }
+                }
+                if (items.length() == 0) {
+                    queryVideoFilesVolume(MediaStore.Files.getContentUri("external"), "external", items);
+                }
             } else {
                 if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
                     throw new SecurityException("Permissão de armazenamento não concedida");
@@ -534,6 +542,48 @@ public class MusicaPlugin extends Plugin {
             }
         } catch (Exception e) {
             Log.w(TAG, "Falha ao consultar vídeos do volume " + volume, e);
+        }
+    }
+
+    private void queryVideoFilesVolume(Uri collection, String volume, JSArray items) {
+        String[] columns = {
+                MediaStore.Files.FileColumns._ID,
+                MediaStore.Files.FileColumns.DISPLAY_NAME,
+                MediaStore.Files.FileColumns.MIME_TYPE,
+                MediaStore.Files.FileColumns.SIZE,
+                MediaStore.Files.FileColumns.DATE_MODIFIED,
+                MediaStore.Files.FileColumns.MEDIA_TYPE,
+                MediaStore.Files.FileColumns.RELATIVE_PATH,
+                MediaStore.Files.FileColumns.VOLUME_NAME
+        };
+        String selection = MediaStore.Files.FileColumns.MEDIA_TYPE + " = ?";
+        String[] args = { String.valueOf(MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO) };
+        try (Cursor cursor = getContext().getContentResolver().query(
+                collection, columns, selection, args, MediaStore.Files.FileColumns._ID + " ASC")) {
+            if (cursor == null) return;
+            int idCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID);
+            int nameCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DISPLAY_NAME);
+            int mimeCol = cursor.getColumnIndex(MediaStore.Files.FileColumns.MIME_TYPE);
+            int sizeCol = cursor.getColumnIndex(MediaStore.Files.FileColumns.SIZE);
+            int modCol = cursor.getColumnIndex(MediaStore.Files.FileColumns.DATE_MODIFIED);
+            int relativeCol = cursor.getColumnIndex(MediaStore.Files.FileColumns.RELATIVE_PATH);
+            int volumeCol = cursor.getColumnIndex(MediaStore.Files.FileColumns.VOLUME_NAME);
+            while (cursor.moveToNext()) {
+                long id = cursor.getLong(idCol);
+                JSObject item = new JSObject();
+                item.put("uri", ContentUris.withAppendedId(collection, id).toString());
+                item.put("name", cursor.getString(nameCol));
+                item.put("title", cursor.getString(nameCol));
+                item.put("mimeType", mimeCol >= 0 && !cursor.isNull(mimeCol) ? cursor.getString(mimeCol) : "video/*");
+                item.put("size", sizeCol >= 0 && !cursor.isNull(sizeCol) ? cursor.getLong(sizeCol) : 0L);
+                item.put("lastModified", modCol >= 0 && !cursor.isNull(modCol) ? cursor.getLong(modCol) * 1000L : 0L);
+                item.put("duration", 0.0);
+                item.put("relativePath", relativeCol >= 0 && !cursor.isNull(relativeCol) ? cursor.getString(relativeCol) : "");
+                item.put("volumeName", volumeCol >= 0 && !cursor.isNull(volumeCol) ? cursor.getString(volumeCol) : volume);
+                items.put(item);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Não foi possível consultar Files para vídeos do volume " + volume, e);
         }
     }
 
