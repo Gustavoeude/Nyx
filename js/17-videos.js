@@ -87,6 +87,15 @@ function formatVideoSize(size) {
 }
 function videoDuration(seconds) { return Number(seconds) > 0 ? fmt(seconds) : ""; }
 function videoLabel(v) { return [videoDuration(v.duration), formatVideoSize(v.size)].filter(Boolean).join(" · "); }
+function videoFolderIsIndexed(item, indexedFolders) {
+  if (!Array.isArray(indexedFolders) || !indexedFolders.length) return false;
+  const location = mediaAudioCanonicalLocation(item && item.volumeName, item && item.relativePath);
+  return indexedFolders.some(folder => {
+    const parent = mediaAudioCanonicalLocation(folder.volumeName, folder.relativePath);
+    return parent.volume === location.volume
+      && (!parent.path || location.path === parent.path || location.path.startsWith(parent.path + "/"));
+  });
+}
 function filteredVideos() {
   const q = videoSearchQuery.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   if (!q) return videos.slice();
@@ -172,9 +181,17 @@ function closeVideo() {
 async function syncVideos() {
   const found = new Map();
   try {
+    let indexedFolders = getMediaAudioFoldersCache();
+    if ((!lsGet("mediaAudioFoldersCacheLoaded", false) || !indexedFolders.length)
+        && MN && typeof MN.listMediaAudioFolders === "function") {
+      const folderResult = await MN.listMediaAudioFolders();
+      indexedFolders = Array.isArray(folderResult && folderResult.folders) ? folderResult.folders : [];
+      setMediaAudioFoldersCache(indexedFolders);
+    }
     if (MN && typeof MN.listMediaVideoLibrary === "function") {
       const result = await MN.listMediaVideoLibrary();
       (result && result.items || []).forEach(item => {
+        if (!videoFolderIsIndexed(item, indexedFolders)) return;
         const excluded = typeof mediaAudioFolderIsExcluded === "function"
           && mediaAudioFolderIsExcluded({ volumeName: item.volumeName || "", relativePath: item.relativePath || "" }, getMediaAudioImportExclusions());
         if (excluded) return;
