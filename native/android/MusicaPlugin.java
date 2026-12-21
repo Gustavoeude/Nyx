@@ -459,6 +459,11 @@ public class MusicaPlugin extends Plugin {
                 if (volumes != null) {
                     for (String volume : volumes) queryVideoVolume(MediaStore.Video.Media.getContentUri(volume), volume, items);
                 }
+                // Alguns fabricantes não expõem corretamente os volumes nomeados.
+                // A coleção externa funciona como fallback para o armazenamento principal.
+                if (items.length() == 0) {
+                    queryVideoVolume(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, "external", items);
+                }
             } else {
                 if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
                     throw new SecurityException("Permissão de armazenamento não concedida");

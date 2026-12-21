@@ -183,7 +183,10 @@ async function syncVideos() {
       });
     }
 
-  } catch (e) { logErr("videos:sync", e); }
+  } catch (e) {
+    logErr("videos:sync", e);
+    showToast("Não foi possível ler os vídeos. Verifique a permissão do Android.");
+  }
   const old = new Map(videos.map(v => [v.id, v]));
   videos = Array.from(found.values()).map(v => Object.assign(v, old.get(v.id) || {}));
   const currentIds = new Set(videos.map(v => v.id));
