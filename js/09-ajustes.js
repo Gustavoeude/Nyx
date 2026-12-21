@@ -662,7 +662,6 @@ function renderSettingsPage(box, go) {
     list.append(
       catRow("person", 215, "Perfil", settings.name ? settings.name : "Seu nome e saudação", editProfileName),
       catRow("library_music", 205, "Biblioteca", "Músicas encontradas no aparelho", () => go("biblioteca")),
-      catRow("movie", 195, "Vídeos", "Vídeos do aparelho e pastas adicionais", () => go("videos")),
       catRow("light_mode", 335, "Aparência", "Cor do app, fonte, preto total, papel de parede", () => go("aparencia"))
     );
     list.appendChild(catRow("translate", 265, "Idioma", languageSummary(), () => go("idioma")));
