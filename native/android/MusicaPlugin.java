@@ -471,13 +471,23 @@ public class MusicaPlugin extends Plugin {
     }
 
     private void queryVideoVolume(Uri collection, String volume, JSArray items) {
-        String[] columns = {
-                MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME,
-                MediaStore.Video.Media.MIME_TYPE, MediaStore.Video.Media.SIZE,
-                MediaStore.Video.Media.DATE_MODIFIED, MediaStore.Video.Media.TITLE,
-                MediaStore.Video.Media.DURATION, MediaStore.Video.Media.RELATIVE_PATH,
-                MediaStore.Video.Media.VOLUME_NAME
-        };
+        String[] columns;
+        if (Build.VERSION.SDK_INT >= 29) {
+            columns = new String[] {
+                    MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME,
+                    MediaStore.Video.Media.MIME_TYPE, MediaStore.Video.Media.SIZE,
+                    MediaStore.Video.Media.DATE_MODIFIED, MediaStore.Video.Media.TITLE,
+                    MediaStore.Video.Media.DURATION, MediaStore.Video.Media.RELATIVE_PATH,
+                    MediaStore.Video.Media.VOLUME_NAME
+            };
+        } else {
+            columns = new String[] {
+                    MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME,
+                    MediaStore.Video.Media.MIME_TYPE, MediaStore.Video.Media.SIZE,
+                    MediaStore.Video.Media.DATE_MODIFIED, MediaStore.Video.Media.TITLE,
+                    MediaStore.Video.Media.DURATION, MediaStore.Video.Media.DATA
+            };
+        }
         try (Cursor cursor = getContext().getContentResolver().query(
                 collection, columns, null, null, MediaStore.Video.Media._ID + " ASC")) {
             if (cursor == null) return;
@@ -490,6 +500,7 @@ public class MusicaPlugin extends Plugin {
             int durationCol = cursor.getColumnIndex(MediaStore.Video.Media.DURATION);
             int relativeCol = cursor.getColumnIndex(MediaStore.Video.Media.RELATIVE_PATH);
             int volumeCol = cursor.getColumnIndex(MediaStore.Video.Media.VOLUME_NAME);
+            int dataCol = cursor.getColumnIndex(MediaStore.Video.Media.DATA);
             while (cursor.moveToNext()) {
                 long id = cursor.getLong(idCol);
                 JSObject item = new JSObject();
@@ -500,11 +511,19 @@ public class MusicaPlugin extends Plugin {
                 item.put("size", sizeCol >= 0 && !cursor.isNull(sizeCol) ? cursor.getLong(sizeCol) : 0L);
                 item.put("lastModified", modCol >= 0 && !cursor.isNull(modCol) ? cursor.getLong(modCol) * 1000L : 0L);
                 item.put("duration", durationCol >= 0 && !cursor.isNull(durationCol) ? cursor.getLong(durationCol) / 1000.0 : 0.0);
-                item.put("relativePath", relativeCol >= 0 && !cursor.isNull(relativeCol) ? cursor.getString(relativeCol) : "");
+                String relativePath = relativeCol >= 0 && !cursor.isNull(relativeCol) ? cursor.getString(relativeCol) : "";
+                if (relativePath.isEmpty() && dataCol >= 0 && !cursor.isNull(dataCol)) {
+                    String absolutePath = cursor.getString(dataCol).replace('\\', '/');
+                    String primaryPrefix = "/storage/emulated/0/";
+                    if (absolutePath.startsWith(primaryPrefix)) relativePath = absolutePath.substring(primaryPrefix.length());
+                }
+                item.put("relativePath", relativePath);
                 item.put("volumeName", volumeCol >= 0 && !cursor.isNull(volumeCol) ? cursor.getString(volumeCol) : volume);
                 items.put(item);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            Log.w(TAG, "Falha ao consultar vídeos do volume " + volume, e);
+        }
     }
 
     @PluginMethod
