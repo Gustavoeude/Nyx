@@ -159,6 +159,12 @@ async function obRequestMediaAudioAccess() {
     if (!access || !access.granted) {
       return { label: "Permissão não concedida", sub: "Você pode tentar de novo depois nas configurações do Android.", warn: true };
     }
+    if (typeof MN.requestVideoLibraryAccess === "function") {
+      const videoAccess = await MN.requestVideoLibraryAccess();
+      if (videoAccess && videoAccess.granted === false) {
+        return { label: "Permissão de vídeos não concedida", sub: "Permita também o acesso aos vídeos para incluí-los na busca das pastas.", warn: true };
+      }
+    }
     const result = await MN.listMediaAudioFolders();
     obMediaFolders = Array.isArray(result && result.folders) ? result.folders : [];
     obMediaScanComplete = true;
@@ -168,10 +174,10 @@ async function obRequestMediaAudioAccess() {
     obCommitted = false;
     const count = obMediaFolders.reduce((sum, folder) => sum + (Number(folder.count) || 0), 0);
     if (!count) {
-      return { label: "Nenhum áudio encontrado", sub: "Você pode tentar novamente depois nas configurações do Android.", warn: true };
+      return { label: "Nenhum áudio ou vídeo encontrado", sub: "Você pode tentar novamente depois nas configurações do Android.", warn: true };
     }
-    return { label: "Áudios encontrados", sub: obPlural(obMediaFolders.length, "pasta", "pastas")
-      + " · " + obPlural(count, "áudio", "áudios") };
+    return { label: "Músicas e vídeos encontrados", sub: obPlural(obMediaFolders.length, "pasta", "pastas")
+      + " · " + obPlural(count, "arquivo", "arquivos") };
   } catch (error) {
     logErr("onboarding:media-scan", error);
     return { label: "Não foi possível ler os áudios", sub: "Confira a permissão do Android e tente novamente.", warn: true };
@@ -383,8 +389,8 @@ function obSteps() {
   const native = obHasNative();
   if (obMode === "media-manager") {
     return [{
-      key: "mediaManager", title: "Pastas de áudio do aparelho", list: true,
-      text: "Marque apenas as pastas que não devem entrar na biblioteca. As demais são incluídas automaticamente. Para ignorar só uma subpasta, marque-a sem marcar a pasta principal. Marcar uma pasta também ignora suas subpastas; músicas já importadas permanecem.",
+      key: "mediaManager", title: "Pastas de músicas e vídeos", list: true,
+      text: "Marque apenas as pastas que não devem entrar na biblioteca. As demais são incluídas automaticamente para músicas e vídeos. Para ignorar só uma subpasta, marque-a sem marcar a pasta principal. Marcar uma pasta também ignora suas subpastas; arquivos já encontrados permanecem.",
       primary: "Buscar pastas",
       busy: "Lendo os áudios…",
       run: obRequestMediaAudioAccess,
@@ -401,7 +407,7 @@ function obSteps() {
   steps.push({
       key: "musicas", title: "Suas músicas", icon: "library_music", shape: [6, 0.1],
       text: native
-        ? "Permita que o Nyx encontre áudios automaticamente em todas as pastas do aparelho. Depois você escolhe o que quer ignorar."
+        ? "Permita que o Nyx encontre músicas e vídeos automaticamente em todas as pastas do aparelho. Depois você escolhe o que quer ignorar."
         : "A busca automática da biblioteca está disponível no aplicativo Android.",
       primary: native ? "Permitir acesso aos áudios" : "Continuar",
       busy: "Procurando áudios…",
@@ -414,7 +420,7 @@ function obSteps() {
     steps.push(
       {
         key: "ignoradas", title: "Pastas ignoradas", list: true,
-        text: "Confira as pastas com áudio. Marque só as que não quer na biblioteca; as demais entram automaticamente. Para ignorar apenas uma subpasta, marque-a sem marcar a pasta principal. Marcar uma pasta também ignora suas subpastas.",
+      text: "Confira as pastas com músicas e vídeos. Marque só as que não quer na biblioteca; as demais entram automaticamente. Para ignorar apenas uma subpasta, marque-a sem marcar a pasta principal. Marcar uma pasta também ignora suas subpastas.",
         primary: "Continuar",
         skipIf: () => !obIgnoreVisible()
       },
@@ -532,7 +538,7 @@ function obFolderList() {
       ref.row.setAttribute("aria-checked", checked ? "true" : "false");
     });
   };
-  if (mediaRows.length) wrap.appendChild(el("div", "ob-list-heading", "Pastas com áudio do aparelho"));
+  if (mediaRows.length) wrap.appendChild(el("div", "ob-list-heading", "Pastas com músicas e vídeos"));
   mediaRows.forEach(folder => {
     const checked = obMediaIgnoreSel.has(folder.key) || folder.parentExcluded;
     const row = el("button", "ob-frow ob-media-row" + (checked ? " on" : ""));
@@ -545,7 +551,7 @@ function obFolderList() {
     const tx = el("span", "ob-ftx");
     tx.append(el("strong", "", folder.name || folder.displayPath.split("/").pop()));
     tx.append(el("small", "", folder.displayPath));
-    const chip = el("span", "ob-fcount", obPlural(folder.total, "áudio", "áudios"));
+    const chip = el("span", "ob-fcount", obPlural(folder.total, "arquivo", "arquivos"));
     const box = el("span", "ob-fbox");
     box.innerHTML = obIcon("check");
     row.append(ic, tx, chip, box);

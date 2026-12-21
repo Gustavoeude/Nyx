@@ -444,7 +444,10 @@ public class MusicaPlugin extends Plugin {
 
     @PermissionCallback
     private void videoPermissionResult(PluginCall call) {
-        call.resolve();
+        JSObject result = new JSObject();
+        result.put("granted", Build.VERSION.SDK_INT < 33
+                || ContextCompat.checkSelfPermission(getContext(), Manifest.permission.READ_MEDIA_VIDEO) == PackageManager.PERMISSION_GRANTED);
+        call.resolve(result);
     }
 
     @PluginMethod
@@ -685,6 +688,7 @@ public class MusicaPlugin extends Plugin {
                             addAudioFolder(groups, volume, relativePath);
                         }
                     }
+                    addVideoFoldersForVolume(groups, volume);
                 }
             } else {
                 Uri collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
@@ -698,6 +702,7 @@ public class MusicaPlugin extends Plugin {
                         addAudioFolder(groups, LEGACY_AUDIO_VOLUME, parent);
                     }
                 }
+                addLegacyVideoFolders(groups);
             }
 
             List<AudioFolderAggregate> folders = new ArrayList<>(groups.values());
@@ -736,6 +741,42 @@ public class MusicaPlugin extends Plugin {
             groups.put(key, folder);
         }
         folder.count++;
+    }
+
+    private void addVideoFoldersForVolume(Map<String, AudioFolderAggregate> groups, String volume) {
+        try (Cursor cursor = getContext().getContentResolver().query(
+                MediaStore.Video.Media.getContentUri(volume),
+                new String[]{MediaStore.Video.Media.RELATIVE_PATH, MediaStore.Video.Media.VOLUME_NAME},
+                null, null, null)) {
+            if (cursor == null) return;
+            int pathColumn = cursor.getColumnIndex(MediaStore.Video.Media.RELATIVE_PATH);
+            int volumeColumn = cursor.getColumnIndex(MediaStore.Video.Media.VOLUME_NAME);
+            if (pathColumn < 0) return;
+            while (cursor.moveToNext()) {
+                String rowVolume = volumeColumn >= 0 && !cursor.isNull(volumeColumn) ? cursor.getString(volumeColumn) : volume;
+                if (!volume.equals(rowVolume)) continue;
+                String relativePath = normalizeRelativePath(cursor.isNull(pathColumn) ? "" : cursor.getString(pathColumn));
+                addAudioFolder(groups, volume, relativePath);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Não foi possível listar as pastas de vídeo do volume " + volume, e);
+        }
+    }
+
+    private void addLegacyVideoFolders(Map<String, AudioFolderAggregate> groups) {
+        try (Cursor cursor = getContext().getContentResolver().query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                new String[]{MediaStore.Video.Media.DATA}, null, null, null)) {
+            if (cursor == null) return;
+            int dataColumn = cursor.getColumnIndex(MediaStore.Video.Media.DATA);
+            if (dataColumn < 0) return;
+            while (cursor.moveToNext()) {
+                String parent = cursor.isNull(dataColumn) ? "" : legacyParentPath(cursor.getString(dataColumn));
+                addAudioFolder(groups, LEGACY_AUDIO_VOLUME, parent);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Não foi possível listar as pastas de vídeo legadas", e);
+        }
     }
 
     private static String audioFolderKey(String volume, String path) {

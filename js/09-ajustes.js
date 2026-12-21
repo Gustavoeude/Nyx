@@ -466,7 +466,7 @@ function directorySettingsGroup(title, description, folders, kind, options = {})
     const text = el("div", "set-row-text");
     const name = automatic ? (folder.displayPath || folder.name) : folder.name;
     const subtitle = automatic
-      ? "Incluída automaticamente · " + folder.total + " " + (folder.total === 1 ? "áudio" : "áudios")
+      ? "Incluída automaticamente · " + folder.total + " " + (folder.total === 1 ? "arquivo" : "arquivos")
       : kind === "ignored" ? "Ignorado nas novas varreduras; músicas já adicionadas permanecem" : "Escolhida manualmente";
     text.append(el("strong", "", name), el("span", "", subtitle));
     if (automatic) {
@@ -497,12 +497,12 @@ function pageBiblioteca() {
     const automaticFolders = settingsMediaAudioFoldersForDisplay();
     const manualFolders = getWatchedFolders().map(folder => ({ ...folder, automatic: false }));
     const emptyMessage = !lsGet("mediaAudioEnabled", false)
-      ? "Permita o acesso aos áudios do aparelho abaixo para listar as pastas automaticamente."
+      ? "Permita o acesso às músicas e aos vídeos do aparelho para listar as pastas automaticamente."
       : lsGet("mediaAudioFoldersCacheLoaded", false)
         ? "Nenhuma pasta com áudio foi encontrada."
-        : "Abra Pastas de áudio do aparelho para carregar a lista.";
+        : "Abra Pastas de músicas e vídeos do aparelho para carregar a lista.";
     out.push(directorySettingsGroup(
-      "Pastas de áudio",
+      "Pastas de músicas e vídeos",
       "As pastas não ignoradas entram automaticamente.",
       automaticFolders.concat(manualFolders),
       "watched",
@@ -512,7 +512,7 @@ function pageBiblioteca() {
       const mediaSec = el("div", "set-sec");
       const mediaRow = el("button", "set-row");
       const mediaText = el("div", "set-row-text");
-      mediaText.append(el("strong", "", "Pastas de áudio do aparelho"), el("span", "",
+        mediaText.append(el("strong", "", "Pastas de músicas e vídeos do aparelho"), el("span", "",
         "As pastas não marcadas entram automaticamente. Abra para ignorar uma pasta ou subpasta."));
       mediaRow.append(mediaText, el("span", "material-symbols-rounded", "folder"));
       mediaRow.onclick = openMediaAudioManager;
