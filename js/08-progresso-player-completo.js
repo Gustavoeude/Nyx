@@ -131,13 +131,6 @@ $("seek").addEventListener("change", () => {
 let fpLastSong = null;
 
 function updateFullPlayer() {
-  const navSh = $("navShuffle");
-  if (navSh) {
-    navSh.classList.toggle("on", shuffle);
-    navSh.setAttribute("aria-pressed", String(shuffle));
-    navSh.setAttribute("aria-label", shuffle ? "Aleatório ligado" : "Aleatório desligado");
-  }
-
   const song = current();
   if (!song) return;
   const fpKey = String(song.id);
@@ -235,26 +228,6 @@ $("fpFav").onclick = () => {
 };
 
 $("fpShuffle").onclick = () => {
-  shuffle = !shuffle;
-  nativeRefreshUpcoming();
-  updateFullPlayer();
-  showToast(shuffle ? "Aleatório ligado" : "Aleatório desligado");
-};
-
-// Botão de aleatório da barra de navegação: liga/desliga e, sem nada tocando, começa uma música ao acaso
-$("navShuffle").onclick = () => {
-  if (!songs.length) {
-    showToast("A biblioteca está vazia. Permita o acesso aos áudios do aparelho.");
-    return;
-  }
-  if (!current()) {
-    shuffle = true;
-    const pickId = songs[Math.floor(Math.random() * songs.length)].id;
-    playSong(pickId, allIds());
-    updateFullPlayer();
-    showToast("Aleatório ligado");
-    return;
-  }
   shuffle = !shuffle;
   nativeRefreshUpcoming();
   updateFullPlayer();
