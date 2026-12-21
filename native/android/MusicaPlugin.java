@@ -14,6 +14,7 @@ import android.content.ContentUris;
 import android.provider.Settings;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
+import android.util.Log;
 
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.annotation.ActivityCallback;
