@@ -200,6 +200,23 @@ async function syncVideos() {
       });
     }
 
+    // Pastas escolhidas pelo usuário também são lidas diretamente pelo SAF.
+    // Isso cobre diretórios como Android/media/.../WhatsApp/Media, que podem
+    // conter .nomedia e, por isso, não aparecer no MediaStore.
+    if (MN && typeof MN.listFolderVideos === "function" && typeof getWatchedFolders === "function") {
+      const ignoredUris = new Set(typeof getIgnoredFolders === "function"
+        ? getIgnoredFolders().map(folder => String(folder && folder.uri || "")) : []);
+      for (const folder of getWatchedFolders()) {
+        const folderUri = String(folder && folder.uri || "");
+        if (!folderUri || ignoredUris.has(folderUri)) continue;
+        const result = await MN.listFolderVideos({ uri: folderUri });
+        (result && result.items || []).forEach(item => {
+          const v = videoRecord(item, "folder");
+          if (v.uri) found.set(v.id, v);
+        });
+      }
+    }
+
   } catch (e) {
     logErr("videos:sync", e);
     showToast("Não foi possível ler os vídeos. Verifique a permissão do Android.");

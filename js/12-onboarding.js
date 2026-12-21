@@ -192,17 +192,25 @@ async function obPickFolder() {
   const listing = await MN.listFolderAudio({ uri: selected.uri, ignoredUris });
   const files = listing.files || [];
   const folders = Array.isArray(listing.folders) ? listing.folders : [];
-  if (!files.some(f => !obIsLrc(f))) {
-    return { label: name, sub: "Nenhuma música encontrada nessa pasta", warn: true, retry: true };
+  let videoItems = [];
+  if (typeof MN.listFolderVideos === "function") {
+    try {
+      const videoListing = await MN.listFolderVideos({ uri: selected.uri });
+      videoItems = Array.isArray(videoListing && videoListing.items) ? videoListing.items : [];
+    } catch (error) { logErr("onboarding:folder-videos", error); }
   }
-  obScan.set(selected.uri, { name, files, folders });
+  if (!files.some(f => !obIsLrc(f)) && !videoItems.length) {
+    return { label: name, sub: "Nenhuma música ou vídeo encontrado nessa pasta", warn: true, retry: true };
+  }
+  obScan.set(selected.uri, { name, files, folders, videoItems });
   if (!obChosen.some(f => f.uri === selected.uri)) obChosen.push({ uri: selected.uri, name });
   obCommitted = false;
   const total = obScanTotal();
   const names = obChosen.map(f => f.name);
   return {
     label: names.length > 2 ? names.slice(0, 2).join(", ") + " e mais " + (names.length - 2) : names.join(", "),
-    sub: obPlural(total, "música encontrada", "músicas encontradas")
+    sub: (files.some(f => !obIsLrc(f)) ? obPlural(total, "música encontrada", "músicas encontradas") : "")
+      + (videoItems.length ? (files.some(f => !obIsLrc(f)) ? " · " : "") + obPlural(videoItems.length, "vídeo encontrado", "vídeos encontrados") : "")
   };
 }
 
