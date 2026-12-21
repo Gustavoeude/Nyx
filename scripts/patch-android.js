@@ -66,6 +66,7 @@ function ensurePermission(permission, maxSdkVersion) {
 let audioPermissionsChanged = false;
 audioPermissionsChanged = ensurePermission("android.permission.READ_EXTERNAL_STORAGE", 32) || audioPermissionsChanged;
 audioPermissionsChanged = ensurePermission("android.permission.READ_MEDIA_AUDIO", null) || audioPermissionsChanged;
+let videoPermissionsChanged = ensurePermission("android.permission.READ_MEDIA_VIDEO", null);
 
 const missingPermissions = [
   "android.permission.INTERNET",

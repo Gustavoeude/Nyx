@@ -6,10 +6,11 @@
 const pageIds = {
   home: "homePage",
   search: "searchPage",
-  library: "libraryPage"
+  library: "libraryPage",
+  videos: "videosPage"
 };
 
-const pageOrder = ["home", "search", "library"];
+const pageOrder = ["home", "search", "library", "videos"];
 let pageTimer = null;
 
 function cleanupLeaving() {
@@ -65,6 +66,7 @@ function openPage(name, opts) {
 
   if (name === "search") renderSearch();
   if (name === "library") renderLibrary();
+  if (name === "videos" && typeof renderVideos === "function") renderVideos();
 }
 
 document.querySelectorAll(".nav-item").forEach(b => {
@@ -101,6 +103,7 @@ document.querySelectorAll(".nav-item").forEach(b => {
     peekEl = $(pageIds[name]);
     if (name === "search") renderSearch();
     if (name === "library") renderLibrary();
+    if (name === "videos" && typeof renderVideos === "function") renderVideos();
     peekEl.style.transition = "none";
     peekEl.classList.add("peek");
   }

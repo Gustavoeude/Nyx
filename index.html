@@ -140,6 +140,21 @@
 
     </section>
 
+    <!-- ============ VIDEOS ============ -->
+    <section class="page" id="videosPage">
+      <div class="page-heading">
+        <p class="eyebrow">SEUS VÍDEOS</p>
+        <h1>Vídeos<span class="accent">.</span></h1>
+        <p id="videoCount">0 vídeos</p>
+      </div>
+      <label class="search-box">
+        <span class="material-symbols-rounded">search</span>
+        <input id="videoSearch" type="search" aria-label="Pesquisar vídeos" placeholder="Pesquisar vídeos..." autocomplete="off">
+      </label>
+      <div class="video-toolbar"><button class="text-btn" id="videoRefresh" type="button"><span class="material-symbols-rounded">refresh</span> Atualizar</button></div>
+      <div class="video-list" id="videoList"></div>
+    </section>
+
     <!-- ============ LIBRARY ============ -->
     <section class="page" id="libraryPage">
       <div class="lib-head">
@@ -193,6 +208,10 @@
     <button class="nav-item" data-target="library">
       <span class="nav-icon"><span class="material-symbols-rounded">notes</span></span>
       <small>Biblioteca</small>
+    </button>
+    <button class="nav-item" data-target="videos">
+      <span class="nav-icon"><span class="material-symbols-rounded">movie</span></span>
+      <small>Vídeos</small>
     </button>
     <button class="nav-fab" id="navShuffle" aria-label="Aleatório desligado" aria-pressed="false">
       <span class="material-symbols-rounded">shuffle</span>
@@ -284,6 +303,7 @@
   <script src="js/14-audio-extras.js?v=2"></script>
   <script src="js/15-idioma.js?v=10"></script>
   <script src="js/16-widgets.js?v=2"></script>
+  <script src="js/17-videos.js?v=1"></script>
   <script src="js/11-inicio-pwa.js?v=46"></script>
 </body>
 </html>

@@ -51,6 +51,7 @@ import com.getcapacitor.annotation.PermissionCallback;
 @CapacitorPlugin(name = "MusicaNative", permissions = {
         @Permission(alias = "notifications", strings = {Manifest.permission.POST_NOTIFICATIONS}),
         @Permission(alias = "audioLibrary", strings = {Manifest.permission.READ_MEDIA_AUDIO}),
+        @Permission(alias = "videoLibrary", strings = {Manifest.permission.READ_MEDIA_VIDEO}),
         @Permission(alias = "legacyAudioLibrary", strings = {Manifest.permission.READ_EXTERNAL_STORAGE})
 })
 public class MusicaPlugin extends Plugin {
@@ -424,6 +425,140 @@ public class MusicaPlugin extends Plugin {
         result.put("granted", Build.VERSION.SDK_INT < 33
                 || getPermissionState("notifications") == PermissionState.GRANTED);
         call.resolve(result);
+    }
+
+    // ================= biblioteca de vídeos do MediaStore =================
+    @PluginMethod
+    public void requestVideoLibraryAccess(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            requestPermissionForAlias("videoLibrary", call, "videoPermissionResult");
+        } else if (Build.VERSION.SDK_INT >= 23) {
+            requestPermissionForAlias("legacyAudioLibrary", call, "videoPermissionResult");
+        } else {
+            call.resolve();
+        }
+    }
+
+    @PermissionCallback
+    private void videoPermissionResult(PluginCall call) {
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void listMediaVideoLibrary(PluginCall call) {
+        try {
+            JSArray items = new JSArray();
+            if (Build.VERSION.SDK_INT >= 33) {
+                if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
+                    throw new SecurityException("Permissão para vídeos não concedida");
+                }
+                Set<String> volumes = MediaStore.getExternalVolumeNames(getContext());
+                if (volumes != null) {
+                    for (String volume : volumes) queryVideoVolume(MediaStore.Video.Media.getContentUri(volume), volume, items);
+                }
+            } else {
+                if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                    throw new SecurityException("Permissão de armazenamento não concedida");
+                }
+                queryVideoVolume(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, "external", items);
+            }
+            JSObject response = new JSObject();
+            response.put("items", items);
+            call.resolve(response);
+        } catch (Exception e) {
+            call.reject("Não foi possível listar os vídeos do aparelho: " + e.getMessage());
+        }
+    }
+
+    private void queryVideoVolume(Uri collection, String volume, JSArray items) {
+        String[] columns = {
+                MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME,
+                MediaStore.Video.Media.MIME_TYPE, MediaStore.Video.Media.SIZE,
+                MediaStore.Video.Media.DATE_MODIFIED, MediaStore.Video.Media.TITLE,
+                MediaStore.Video.Media.DURATION
+        };
+        try (Cursor cursor = getContext().getContentResolver().query(
+                collection, columns, null, null, MediaStore.Video.Media._ID + " ASC")) {
+            if (cursor == null) return;
+            int idCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID);
+            int nameCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME);
+            int mimeCol = cursor.getColumnIndex(MediaStore.Video.Media.MIME_TYPE);
+            int sizeCol = cursor.getColumnIndex(MediaStore.Video.Media.SIZE);
+            int modCol = cursor.getColumnIndex(MediaStore.Video.Media.DATE_MODIFIED);
+            int titleCol = cursor.getColumnIndex(MediaStore.Video.Media.TITLE);
+            int durationCol = cursor.getColumnIndex(MediaStore.Video.Media.DURATION);
+            while (cursor.moveToNext()) {
+                long id = cursor.getLong(idCol);
+                JSObject item = new JSObject();
+                item.put("uri", ContentUris.withAppendedId(collection, id).toString());
+                item.put("name", cursor.getString(nameCol));
+                item.put("title", titleCol >= 0 ? cursor.getString(titleCol) : cursor.getString(nameCol));
+                item.put("mimeType", mimeCol >= 0 ? cursor.getString(mimeCol) : "video/*");
+                item.put("size", sizeCol >= 0 && !cursor.isNull(sizeCol) ? cursor.getLong(sizeCol) : 0L);
+                item.put("lastModified", modCol >= 0 && !cursor.isNull(modCol) ? cursor.getLong(modCol) * 1000L : 0L);
+                item.put("duration", durationCol >= 0 && !cursor.isNull(durationCol) ? cursor.getLong(durationCol) / 1000.0 : 0.0);
+                item.put("volumeName", volume);
+                items.put(item);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    @PluginMethod
+    public void listFolderVideos(PluginCall call) {
+        try {
+            String value = call.getString("uri");
+            if (value == null || value.isEmpty()) throw new IllegalArgumentException("Pasta inválida");
+            JSArray items = new JSArray();
+            collectFolderVideos(Uri.parse(value), DocumentsContract.getTreeDocumentId(Uri.parse(value)), "", items);
+            JSObject response = new JSObject();
+            response.put("items", items);
+            call.resolve(response);
+        } catch (Exception e) {
+            call.reject("Não foi possível listar a pasta de vídeos: " + e.getMessage());
+        }
+    }
+
+    private void collectFolderVideos(Uri treeUri, String parentId, String prefix, JSArray items) throws Exception {
+        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId);
+        String[] columns = { DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED };
+        try (Cursor cursor = getContext().getContentResolver().query(childrenUri, columns, null, null, null)) {
+            if (cursor == null) return;
+            int idCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID);
+            int nameCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+            int mimeCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE);
+            int sizeCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_SIZE);
+            int modCol = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_LAST_MODIFIED);
+            while (cursor.moveToNext()) {
+                String id = cursor.getString(idCol);
+                String name = cursor.getString(nameCol);
+                String mime = cursor.getString(mimeCol);
+                String relative = prefix.isEmpty() ? name : prefix + "/" + name;
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    collectFolderVideos(treeUri, id, relative, items);
+                } else if (isVideoDocument(name, mime)) {
+                    JSObject item = new JSObject();
+                    item.put("uri", DocumentsContract.buildDocumentUriUsingTree(treeUri, id).toString());
+                    item.put("name", name);
+                    item.put("title", name.replaceFirst("\\.[^.]+$", ""));
+                    item.put("mimeType", mime == null ? "video/*" : mime);
+                    item.put("relativePath", relative);
+                    item.put("size", cursor.isNull(sizeCol) ? 0L : cursor.getLong(sizeCol));
+                    item.put("lastModified", cursor.isNull(modCol) ? 0L : cursor.getLong(modCol));
+                    items.put(item);
+                }
+            }
+        }
+    }
+
+    private boolean isVideoDocument(String name, String mime) {
+        if (mime != null && mime.toLowerCase(java.util.Locale.ROOT).startsWith("video/")) return true;
+        String lower = name == null ? "" : name.toLowerCase(java.util.Locale.ROOT);
+        return lower.endsWith(".mp4") || lower.endsWith(".mkv") || lower.endsWith(".webm")
+                || lower.endsWith(".mov") || lower.endsWith(".avi") || lower.endsWith(".m4v")
+                || lower.endsWith(".3gp") || lower.endsWith(".ts") || lower.endsWith(".mts")
+                || lower.endsWith(".m2ts") || lower.endsWith(".flv");
     }
 
     // ================= biblioteca de áudio do MediaStore =================
