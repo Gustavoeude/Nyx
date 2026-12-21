@@ -196,7 +196,15 @@ async function loadVideos() {
   const saved = await videoDbAll();
   videos = saved.filter(v => v && v.uri);
   renderVideos();
-  if (MN) await syncVideos();
+  if (MN) {
+    try {
+      if (typeof MN.requestVideoLibraryAccess === "function") await MN.requestVideoLibraryAccess();
+    } catch (e) {
+      logErr("videos:permission", e);
+      return;
+    }
+    await syncVideos();
+  }
 }
 function pageVideosSettings() {
   const sec = el("div", "set-sec");
