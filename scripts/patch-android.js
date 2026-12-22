@@ -104,7 +104,7 @@ if (services.length) {
   xml = xml.replace("</application>", services.join("\n") + "\n    </application>");
 }
 
-if (audioPermissionsChanged || missingPermissions.length || services.length) {
+if (audioPermissionsChanged || videoPermissionsChanged || missingPermissions.length || services.length) {
   fs.writeFileSync(manifestPath, xml);
   console.log("AndroidManifest atualizado (permissões e serviços verificados)");
 }
