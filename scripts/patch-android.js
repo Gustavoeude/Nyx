@@ -67,6 +67,8 @@ let audioPermissionsChanged = false;
 audioPermissionsChanged = ensurePermission("android.permission.READ_EXTERNAL_STORAGE", 32) || audioPermissionsChanged;
 audioPermissionsChanged = ensurePermission("android.permission.READ_MEDIA_AUDIO", null) || audioPermissionsChanged;
 
+audioPermissionsChanged = ensurePermission("android.permission.READ_MEDIA_VIDEO", null) || audioPermissionsChanged;
+
 const missingPermissions = [
   "android.permission.INTERNET",
   "android.permission.FOREGROUND_SERVICE",

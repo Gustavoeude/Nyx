@@ -49,6 +49,7 @@ import com.getcapacitor.annotation.PermissionCallback;
 
 /** Ponte entre o JavaScript do app e o serviço de reprodução em segundo plano. */
 @CapacitorPlugin(name = "MusicaNative", permissions = {
+        @Permission(alias = "videoLibrary", strings = {Manifest.permission.READ_MEDIA_VIDEO}),
         @Permission(alias = "notifications", strings = {Manifest.permission.POST_NOTIFICATIONS}),
         @Permission(alias = "audioLibrary", strings = {Manifest.permission.READ_MEDIA_AUDIO}),
         @Permission(alias = "legacyAudioLibrary", strings = {Manifest.permission.READ_EXTERNAL_STORAGE})
@@ -467,6 +468,61 @@ public class MusicaPlugin extends Plugin {
         result.put("granted", hasAudioLibraryPermission());
         result.put("permission", Build.VERSION.SDK_INT < 23 ? "none" : audioLibraryPermissionName());
         call.resolve(result);
+    }
+
+    @PluginMethod
+    public void listVideos(PluginCall call) {
+        String alias = Build.VERSION.SDK_INT >= 33 ? "videoLibrary" : "legacyAudioLibrary";
+        if (Build.VERSION.SDK_INT >= 23 && getPermissionState(alias) != com.getcapacitor.PermissionState.GRANTED) {
+            requestPermissionForAlias(alias, call, "videoPermissionResult");
+            return;
+        }
+        queryVideos(call);
+    }
+
+    @PermissionCallback
+    private void videoPermissionResult(PluginCall call) {
+        String alias = Build.VERSION.SDK_INT >= 33 ? "videoLibrary" : "legacyAudioLibrary";
+        if (getPermissionState(alias) == com.getcapacitor.PermissionState.GRANTED) queryVideos(call);
+        else call.reject("Permita o acesso aos vídeos nas configurações do app.");
+    }
+
+    private void queryVideos(PluginCall call) {
+        new Thread(() -> {
+            String[] columns = {
+                    MediaStore.Video.Media._ID,
+                    MediaStore.Video.Media.DISPLAY_NAME,
+                    MediaStore.Video.Media.MIME_TYPE,
+                    MediaStore.Video.Media.DURATION,
+                    MediaStore.Video.Media.DATE_ADDED
+            };
+            try (android.database.Cursor c = getContext().getContentResolver().query(
+                    android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                    columns, null, null, MediaStore.Video.Media.DATE_ADDED + " DESC")) {
+                com.getcapacitor.JSArray videos = new com.getcapacitor.JSArray();
+                while (c != null && c.moveToNext()) {
+                    long id = c.getLong(c.getColumnIndexOrThrow(MediaStore.Video.Media._ID));
+                    int nameColumn = c.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME);
+                    int mimeColumn = c.getColumnIndexOrThrow(MediaStore.Video.Media.MIME_TYPE);
+                    int durationColumn = c.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION);
+                    JSObject v = new JSObject();
+                    // O caminho _data não é seguro em Android 10+; a URI do MediaStore
+                    // respeita o armazenamento com escopo e funciona no WebView.
+                    Uri contentUri = ContentUris.withAppendedId(
+                            MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id);
+                    v.put("uri", contentUri.toString());
+                    v.put("name", c.isNull(nameColumn) ? "Vídeo sem nome" : c.getString(nameColumn));
+                    v.put("mimeType", c.isNull(mimeColumn) ? "video/*" : c.getString(mimeColumn));
+                    v.put("duration", c.isNull(durationColumn) ? 0L : c.getLong(durationColumn));
+                    videos.put(v);
+                }
+                JSObject result = new JSObject();
+                result.put("videos", videos);
+                call.resolve(result);
+            } catch (Exception e) {
+                call.reject("Não foi possível listar os vídeos: " + e.getMessage());
+            }
+        }).start();
     }
 
     @PluginMethod
