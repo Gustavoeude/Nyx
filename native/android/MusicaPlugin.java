@@ -494,7 +494,8 @@ public class MusicaPlugin extends Plugin {
                     MediaStore.Video.Media.DISPLAY_NAME,
                     MediaStore.Video.Media.MIME_TYPE,
                     MediaStore.Video.Media.DURATION,
-                    MediaStore.Video.Media.DATE_ADDED
+                    MediaStore.Video.Media.DATE_ADDED,
+                    MediaStore.Video.Media.DATA
             };
             try (android.database.Cursor c = getContext().getContentResolver().query(
                     android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
@@ -505,12 +506,16 @@ public class MusicaPlugin extends Plugin {
                     int nameColumn = c.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME);
                     int mimeColumn = c.getColumnIndexOrThrow(MediaStore.Video.Media.MIME_TYPE);
                     int durationColumn = c.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION);
+                    int pathColumn = c.getColumnIndexOrThrow(MediaStore.Video.Media.DATA);
                     JSObject v = new JSObject();
                     // O caminho _data não é seguro em Android 10+; a URI do MediaStore
                     // respeita o armazenamento com escopo e funciona no WebView.
                     Uri contentUri = ContentUris.withAppendedId(
                             MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id);
                     v.put("uri", contentUri.toString());
+                    // Usado apenas como fallback de miniatura em Android antigo; a reprodução
+                    // sempre usa a URI content:// acima.
+                    v.put("path", c.isNull(pathColumn) ? "" : c.getString(pathColumn));
                     v.put("name", c.isNull(nameColumn) ? "Vídeo sem nome" : c.getString(nameColumn));
                     v.put("mimeType", c.isNull(mimeColumn) ? "video/*" : c.getString(mimeColumn));
                     v.put("duration", c.isNull(durationColumn) ? 0L : c.getLong(durationColumn));
@@ -522,6 +527,32 @@ public class MusicaPlugin extends Plugin {
             } catch (Exception e) {
                 call.reject("Não foi possível listar os vídeos: " + e.getMessage());
             }
+        }).start();
+    }
+
+    @PluginMethod
+    public void videoThumbnail(PluginCall call) {
+        String uriValue = call.getString("uri", "");
+        String path = call.getString("path", "");
+        new Thread(() -> {
+            JSObject result = new JSObject();
+            android.graphics.Bitmap bitmap = null;
+            try {
+                if (Build.VERSION.SDK_INT >= 29 && !uriValue.isEmpty()) {
+                    bitmap = getContext().getContentResolver().loadThumbnail(
+                            Uri.parse(uriValue), new android.util.Size(512, 512), null);
+                } else if (!path.isEmpty()) {
+                    bitmap = android.media.ThumbnailUtils.createVideoThumbnail(
+                            path, android.provider.MediaStore.Images.Thumbnails.MINI_KIND);
+                }
+            } catch (Exception ignored) {}
+            if (bitmap != null) {
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, out);
+                result.put("image", android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP));
+                bitmap.recycle();
+            }
+            call.resolve(result);
         }).start();
     }
 
