@@ -540,6 +540,12 @@ public class MusicaPlugin extends Plugin {
             call.reject("Atividade indisponível");
             return;
         }
+        if (!(activity instanceof androidx.activity.ComponentActivity)) {
+            call.reject("A atividade não oferece controle do botão voltar");
+            return;
+        }
+        androidx.activity.ComponentActivity componentActivity =
+                (androidx.activity.ComponentActivity) activity;
         activity.runOnUiThread(() -> {
             if (videoBack == null) {
                 videoBack = new androidx.activity.OnBackPressedCallback(false) {
@@ -548,7 +554,7 @@ public class MusicaPlugin extends Plugin {
                         notifyListeners("videoBack", new JSObject());
                     }
                 };
-                activity.getOnBackPressedDispatcher().addCallback(activity, videoBack);
+                componentActivity.getOnBackPressedDispatcher().addCallback(componentActivity, videoBack);
             }
             videoBack.setEnabled(open);
             if (!open) applyBrightness(activity, -1f);
