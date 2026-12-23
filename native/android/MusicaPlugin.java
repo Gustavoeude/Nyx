@@ -530,6 +530,140 @@ public class MusicaPlugin extends Plugin {
         }).start();
     }
 
+    private androidx.activity.OnBackPressedCallback videoBack;
+
+    @PluginMethod
+    public void setVideoMode(PluginCall call) {
+        boolean open = Boolean.TRUE.equals(call.getBoolean("open", false));
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("Atividade indisponível");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            if (videoBack == null) {
+                videoBack = new androidx.activity.OnBackPressedCallback(false) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        notifyListeners("videoBack", new JSObject());
+                    }
+                };
+                activity.getOnBackPressedDispatcher().addCallback(activity, videoBack);
+            }
+            videoBack.setEnabled(open);
+            if (!open) applyBrightness(activity, -1f);
+            call.resolve();
+        });
+    }
+
+    @Override
+    protected void handleOnStop() {
+        super.handleOnStop();
+        notifyListeners("videoStop", new JSObject());
+    }
+
+    private void applyBrightness(Activity activity, float value) {
+        android.view.WindowManager.LayoutParams params = activity.getWindow().getAttributes();
+        params.screenBrightness = value;
+        activity.getWindow().setAttributes(params);
+    }
+
+    @PluginMethod
+    public void resetBrightness(PluginCall call) {
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("Atividade indisponível");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            applyBrightness(activity, -1f);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void getLevels(PluginCall call) {
+        android.media.AudioManager audio = (android.media.AudioManager) getContext()
+                .getSystemService(Context.AUDIO_SERVICE);
+        int stream = android.media.AudioManager.STREAM_MUSIC;
+        double volume = audio == null || audio.getStreamMaxVolume(stream) == 0 ? 0.0
+                : audio.getStreamVolume(stream) / (double) audio.getStreamMaxVolume(stream);
+        double brightness = android.provider.Settings.System.getInt(
+                getContext().getContentResolver(),
+                android.provider.Settings.System.SCREEN_BRIGHTNESS, 128) / 255.0;
+        JSObject result = new JSObject();
+        result.put("volume", volume);
+        result.put("brilho", Math.min(1.0, brightness));
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void setLevel(PluginCall call) {
+        float value = Math.max(0.02f, Math.min(1f, call.getFloat("value", 0.5f)));
+        Activity activity = getActivity();
+        if ("brilho".equals(call.getString("type"))) {
+            if (activity == null) {
+                call.reject("Atividade indisponível");
+                return;
+            }
+            activity.runOnUiThread(() -> {
+                applyBrightness(activity, value);
+                call.resolve();
+            });
+            return;
+        }
+        android.media.AudioManager audio = (android.media.AudioManager) getContext()
+                .getSystemService(Context.AUDIO_SERVICE);
+        if (audio == null) {
+            call.reject("Controle de volume indisponível");
+            return;
+        }
+        int stream = android.media.AudioManager.STREAM_MUSIC;
+        audio.setStreamVolume(stream, Math.round(value * audio.getStreamMaxVolume(stream)), 0);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void enterPip(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 26) {
+            call.reject("A janela flutuante precisa do Android 8 ou superior.");
+            return;
+        }
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("Atividade indisponível");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                if (activity.enterPictureInPictureMode(
+                        new android.app.PictureInPictureParams.Builder().build())) {
+                    call.resolve();
+                } else {
+                    call.reject("Janela flutuante desativada no Android.");
+                }
+            } catch (Exception e) {
+                call.reject("Janela flutuante indisponível.");
+            }
+        });
+    }
+
+    @PluginMethod
+    public void setLandscape(PluginCall call) {
+        boolean value = Boolean.TRUE.equals(call.getBoolean("value", false));
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("Atividade indisponível");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            activity.setRequestedOrientation(value
+                    ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            call.resolve();
+        });
+    }
+
     @PluginMethod
     public void videoThumbnail(PluginCall call) {
         String uriValue = call.getString("uri", "");
