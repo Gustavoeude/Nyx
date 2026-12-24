@@ -677,8 +677,20 @@ public class MusicaPlugin extends Plugin {
             if (value) {
                 bars.setSystemBarsBehavior(androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
                 bars.hide(types);
+                android.view.View content = activity.findViewById(android.R.id.content);
+                androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content, (view, insets) ->
+                        new androidx.core.view.WindowInsetsCompat.Builder(insets)
+                                .setInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                                                | androidx.core.view.WindowInsetsCompat.Type.displayCutout(),
+                                        androidx.core.graphics.Insets.NONE)
+                                .setDisplayCutout(null)
+                                .build());
+                androidx.core.view.ViewCompat.requestApplyInsets(content);
             } else {
                 bars.show(types);
+                android.view.View content = activity.findViewById(android.R.id.content);
+                androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content, null);
+                androidx.core.view.ViewCompat.requestApplyInsets(content);
             }
             call.resolve();
         });
