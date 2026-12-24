@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- Fontes carregam em segundo plano: a página aparece na hora, mesmo com internet lenta -->
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=61">
+  <link rel="stylesheet" href="style.css?v=999">
   <link rel="stylesheet" href="m3e-biblioteca.css?v=6">
   <script>
     /* Primeira instalação: esconde o app até o tutorial abrir (evita ver a tela inicial antes). */
@@ -157,12 +157,23 @@
         <button class="lib-tab" data-tab="artists" role="tab">Artistas</button>
         <button class="lib-tab" data-tab="genres" role="tab">Gêneros</button>
       </div>
-      <button class="videos-open" id="videosOpen" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg> Vídeos</button>
 
       <div class="filters" id="filters"></div>
       <div class="playlist-bar" id="playlistBar" hidden></div>
 
       <div class="song-list" id="songList"></div>
+    </section>
+
+    <section class="page" id="videosPage">
+      <div class="lib-head">
+        <div class="lib-title"><h1>Vídeos</h1><p id="videosCount">Seus vídeos</p></div>
+        <div class="lib-badge" aria-hidden="true"><span id="videosBadge">0</span></div>
+      </div>
+      <div class="videos-filtros">
+        <button type="button" class="ativo" data-filtro="todos">Todos</button>
+        <button type="button" data-filtro="whatsapp">WhatsApp</button>
+        <button type="button" data-filtro="outros">Outros</button>
+      </div>
     </section>
   </main>
 
@@ -195,8 +206,9 @@
       <span class="nav-icon"><span class="material-symbols-rounded">notes</span></span>
       <small>Biblioteca</small>
     </button>
-    <button class="nav-fab" id="navShuffle" aria-label="Aleatório desligado" aria-pressed="false">
-      <span class="material-symbols-rounded">shuffle</span>
+    <button class="nav-item" data-target="videos">
+      <span class="nav-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM10 9l5 3-5 3z"/></svg></span>
+      <small>Vídeos</small>
     </button>
   </nav>
 
@@ -271,12 +283,12 @@
   <script src="js/00-erros.js?v=41"></script>
   <script src="js/01-base.js?v=49"></script>
   <script src="js/02-player-nativo.js?v=42"></script>
-  <script src="js/03-estado-cor-tema.js?v=47"></script>
-  <script src="js/04-navegacao-dialogos.js?v=46"></script>
+  <script src="js/03-estado-cor-tema.js?v=48"></script>
+  <script src="js/04-navegacao-dialogos.js?v=47"></script>
   <script src="js/05-importar.js?v=51"></script>
   <script src="js/06-playlists-listas.js?v=50"></script>
   <script src="js/07-reproducao.js?v=47"></script>
-  <script src="js/08-progresso-player-completo.js?v=45"></script>
+  <script src="js/08-progresso-player-completo.js?v=46"></script>
   <script src="js/09-ajustes.js?v=56"></script>
   <script src="js/10-fontes-letras.js?v=42"></script>
   <script src="js/pasta-monitorada.js?v=7"></script>
@@ -285,7 +297,7 @@
   <script src="js/14-audio-extras.js?v=2"></script>
   <script src="js/15-idioma.js?v=10"></script>
   <script src="js/16-widgets.js?v=2"></script>
-  <script src="js/17-videos.js?v=9"></script>
+  <script src="js/17-videos.js?v=12"></script>
   <script src="js/11-inicio-pwa.js?v=46"></script>
 </body>
 </html>

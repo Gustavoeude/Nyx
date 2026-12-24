@@ -655,6 +655,36 @@ public class MusicaPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setImmersive(PluginCall call) {
+        boolean value = Boolean.TRUE.equals(call.getBoolean("value", false));
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("Atividade indisponível");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            android.view.Window window = activity.getWindow();
+            if (Build.VERSION.SDK_INT >= 28) {
+                android.view.WindowManager.LayoutParams params = window.getAttributes();
+                params.layoutInDisplayCutoutMode = value
+                        ? android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                        : android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
+                window.setAttributes(params);
+            }
+            androidx.core.view.WindowInsetsControllerCompat bars =
+                    androidx.core.view.WindowCompat.getInsetsController(window, window.getDecorView());
+            int types = androidx.core.view.WindowInsetsCompat.Type.systemBars();
+            if (value) {
+                bars.setSystemBarsBehavior(androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                bars.hide(types);
+            } else {
+                bars.show(types);
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
     public void setLandscape(PluginCall call) {
         boolean value = Boolean.TRUE.equals(call.getBoolean("value", false));
         Activity activity = getActivity();

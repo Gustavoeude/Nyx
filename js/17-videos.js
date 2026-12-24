@@ -1,10 +1,10 @@
 /* Vídeos do aparelho: lista e player em tela cheia. */
 (() => {
-  const botao = document.getElementById("videosOpen");
+  const pagina = document.getElementById("videosPage");
   const C = window.Capacitor;
   const audio = document.getElementById("audio");
-  if (!botao || !C || !C.isNativePlatform || !C.isNativePlatform()) {
-    if (botao) botao.hidden = true;
+  if (!pagina || !C || !C.isNativePlatform || !C.isNativePlatform()) {
+    document.querySelector('.nav-item[data-target="videos"]')?.remove();
     return;
   }
   const nativo = C.registerPlugin ? C.registerPlugin("MusicaNative") : C.Plugins.MusicaNative;
@@ -85,7 +85,14 @@
     .vp-onda.andando i:first-child{animation:vp-onda 1s linear infinite}
     @keyframes vp-onda{to{-webkit-mask-position:32px 0;mask-position:32px 0}}
     .vp .vp-base .vp-onda input{position:absolute;inset:0;width:100%;height:100%;margin:0;background:none}
-    @media (orientation:landscape){.vp .vp-base .vp-onda{margin:4px 0 10px}}`;
+    @media (orientation:landscape){.vp .vp-base .vp-onda{margin:4px 0 10px}}
+    .videos-tela:has(.vp:not([hidden])){padding:0;background:#000}
+    .vp .vp-ui{left:env(safe-area-inset-left);right:env(safe-area-inset-right)}
+    .videos-topo{display:none!important}
+    #videosPage .videos-lista{overflow:visible;padding:0 16px 24px}
+    .videos-filtros{display:flex;gap:8px;padding:0 16px 16px}
+    .videos-filtros button{border:0;border-radius:20px;padding:12px 20px;font:600 15px inherit;font-family:inherit;background:var(--md-surface-container-high);color:var(--md-on-surface)}
+    .videos-filtros button.ativo{background:var(--md-primary);color:var(--md-on-primary)}`;
   document.head.appendChild(css);
 
   const tela = document.createElement("div");
@@ -211,13 +218,8 @@
     }
     ultimoToque = agora;
   });
-  nativo.addListener("videoBack", () => video.getAttribute("src") ? fecharVideo() : fecharTela());
+  nativo.addListener("videoBack", () => fecharVideo());
   nativo.addListener("videoStop", () => video.pause());
-  function fecharTela() {
-    tela.hidden = true;
-    nativo.setVideoMode({ open: false }).catch(() => {});
-  }
-
   video.onplay = video.onpause = () => {
     play.innerHTML = video.paused ? PLAY : PAUSA;
     play.classList.toggle("tocando", !video.paused);
@@ -237,7 +239,6 @@
     if (video.duration) video.currentTime = barra.value / 1000 * video.duration;
     mostrar();
   };
-  const voltar = topo.firstElementChild;
 
   // Miniaturas: só dos cartões visíveis, uma de cada vez.
   let fila = Promise.resolve();
@@ -255,7 +256,7 @@
       img.src = "data:image/jpeg;base64," + image;
       e.target.prepend(img);
     }).catch(() => {});
-  }), { root: lista, rootMargin: "200px" });
+  }), { rootMargin: "200px" });
 
   const tempo = ms => {
     const s = Math.round(ms / 1000);
@@ -267,19 +268,24 @@
     video.removeAttribute("src");
     video.load();
     player.hidden = true;
+    tela.hidden = true;
+    nativo.setVideoMode({ open: false }).catch(() => {});
     topo.hidden = false;
     nativo.resetBrightness().catch(() => {});
+    nativo.setImmersive({ value: false }).catch(() => {});
     if (deitado) girar(false);
     lista.style.display = "";
   }
 
   function tocar(v) {
     if (audio && !audio.paused) audio.pause();
-    lista.style.display = "none";
     player.hidden = false;
+    tela.hidden = false;
+    nativo.setVideoMode({ open: true }).catch(() => {});
     topo.hidden = true;
     nativo.getLevels().then(n => Object.assign(nivel, n)).catch(() => {});
     atual = todos.indexOf(v);
+    nativo.setImmersive({ value: true }).catch(() => {});
     titulo.textContent = limpo(v.name);
     semCor();
     barra.value = 0;
@@ -290,36 +296,49 @@
     video.play().catch(() => {});
   }
 
-  voltar.onclick = () => {
-    fecharTela();
+  // A lista mora na página Vídeos; a tela por cima serve só para o player.
+  pagina.appendChild(lista);
+  const filtros = pagina.querySelector(".videos-filtros");
+  const doZap = v => /whatsapp/i.test(v.path || "") || /-WA\d+/.test(v.name);
+  let filtro = "todos";
+  filtros.onclick = e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    filtro = b.dataset.filtro;
+    filtros.querySelectorAll("button").forEach(x => x.classList.toggle("ativo", x === b));
+    desenhar();
   };
 
-  botao.onclick = async () => {
-    tela.hidden = false;
-    fecharVideo();
-    nativo.setVideoMode({ open: true }).catch(() => {});
-    lista.textContent = "Procurando vídeos…";
+  window.renderVideos = async () => {
+    if (!todos.length) lista.textContent = "Procurando vídeos…";
     try {
       const { videos } = await nativo.listVideos();
       todos = videos;
-      observar.disconnect();
-      lista.innerHTML = videos.length ? "" : "<p>Nenhum vídeo encontrado.</p>";
-      videos.forEach(v => {
-        const item = document.createElement("button");
-        item.type = "button";
-        item.className = "videos-card";
-        item.innerHTML = '<span class="videos-capa"><small></small></span><span></span>';
-        const [capa, nome] = item.children;
-        capa.dataset.uri = v.uri;
-        capa.dataset.path = v.path || "";
-        capa.firstElementChild.textContent = tempo(v.duration);
-        nome.textContent = v.name.replace(/\.[^.]+$/, "").replace(/_/g, " ");
-        item.onclick = () => tocar(v);
-        lista.appendChild(item);
-        observar.observe(capa);
-      });
+      desenhar();
     } catch (e) {
       lista.textContent = e.message || "Não foi possível abrir os vídeos.";
     }
   };
+
+  function desenhar() {
+    const visiveis = todos.filter(v => filtro === "todos" || (filtro === "whatsapp") === doZap(v));
+    document.getElementById("videosBadge").textContent = todos.length;
+    document.getElementById("videosCount").textContent = todos.length === 1 ? "1 vídeo" : todos.length + " vídeos";
+    observar.disconnect();
+    lista.innerHTML = visiveis.length ? "" : "<p>Nenhum vídeo encontrado.</p>";
+    visiveis.forEach(v => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "videos-card";
+      item.innerHTML = '<span class="videos-capa"><small></small></span><span></span>';
+      const [capa, nome] = item.children;
+      capa.dataset.uri = v.uri;
+      capa.dataset.path = v.path || "";
+      capa.firstElementChild.textContent = tempo(v.duration);
+      nome.textContent = limpo(v.name);
+      item.onclick = () => tocar(v);
+      lista.appendChild(item);
+      observar.observe(capa);
+    });
+  }
 })();
