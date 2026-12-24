@@ -12,6 +12,7 @@ Um reprodutor de música para Android, desenvolvido para oferecer uma experiênc
 - Reprodução em segundo plano.
 - Controles de reprodução.
 - Exibição de letras.
+- Catálogo e reprodução de vídeos locais em tela cheia.
 
 📦 Instalação
 

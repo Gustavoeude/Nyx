@@ -49,6 +49,7 @@ import com.getcapacitor.annotation.PermissionCallback;
 
 /** Ponte entre o JavaScript do app e o serviço de reprodução em segundo plano. */
 @CapacitorPlugin(name = "MusicaNative", permissions = {
+        @Permission(alias = "videoLibrary", strings = {Manifest.permission.READ_MEDIA_VIDEO}),
         @Permission(alias = "notifications", strings = {Manifest.permission.POST_NOTIFICATIONS}),
         @Permission(alias = "audioLibrary", strings = {Manifest.permission.READ_MEDIA_AUDIO}),
         @Permission(alias = "legacyAudioLibrary", strings = {Manifest.permission.READ_EXTERNAL_STORAGE})
@@ -467,6 +468,274 @@ public class MusicaPlugin extends Plugin {
         result.put("granted", hasAudioLibraryPermission());
         result.put("permission", Build.VERSION.SDK_INT < 23 ? "none" : audioLibraryPermissionName());
         call.resolve(result);
+    }
+
+    @PluginMethod
+    public void listVideos(PluginCall call) {
+        String alias = Build.VERSION.SDK_INT >= 33 ? "videoLibrary" : "legacyAudioLibrary";
+        if (Build.VERSION.SDK_INT >= 23 && getPermissionState(alias) != com.getcapacitor.PermissionState.GRANTED) {
+            requestPermissionForAlias(alias, call, "videoPermissionResult");
+            return;
+        }
+        queryVideos(call);
+    }
+
+    @PermissionCallback
+    private void videoPermissionResult(PluginCall call) {
+        String alias = Build.VERSION.SDK_INT >= 33 ? "videoLibrary" : "legacyAudioLibrary";
+        if (getPermissionState(alias) == com.getcapacitor.PermissionState.GRANTED) queryVideos(call);
+        else call.reject("Permita o acesso aos vídeos nas configurações do app.");
+    }
+
+    private void queryVideos(PluginCall call) {
+        new Thread(() -> {
+            String[] columns = {
+                    MediaStore.Video.Media._ID,
+                    MediaStore.Video.Media.DISPLAY_NAME,
+                    MediaStore.Video.Media.MIME_TYPE,
+                    MediaStore.Video.Media.DURATION,
+                    MediaStore.Video.Media.DATE_ADDED,
+                    MediaStore.Video.Media.DATA
+            };
+            try (android.database.Cursor c = getContext().getContentResolver().query(
+                    android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                    columns, null, null, MediaStore.Video.Media.DATE_ADDED + " DESC")) {
+                com.getcapacitor.JSArray videos = new com.getcapacitor.JSArray();
+                while (c != null && c.moveToNext()) {
+                    long id = c.getLong(c.getColumnIndexOrThrow(MediaStore.Video.Media._ID));
+                    int nameColumn = c.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME);
+                    int mimeColumn = c.getColumnIndexOrThrow(MediaStore.Video.Media.MIME_TYPE);
+                    int durationColumn = c.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION);
+                    int pathColumn = c.getColumnIndexOrThrow(MediaStore.Video.Media.DATA);
+                    JSObject v = new JSObject();
+                    // O caminho _data não é seguro em Android 10+; a URI do MediaStore
+                    // respeita o armazenamento com escopo e funciona no WebView.
+                    Uri contentUri = ContentUris.withAppendedId(
+                            MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id);
+                    v.put("uri", contentUri.toString());
+                    // Usado apenas como fallback de miniatura em Android antigo; a reprodução
+                    // sempre usa a URI content:// acima.
+                    v.put("path", c.isNull(pathColumn) ? "" : c.getString(pathColumn));
+                    v.put("name", c.isNull(nameColumn) ? "Vídeo sem nome" : c.getString(nameColumn));
+                    v.put("mimeType", c.isNull(mimeColumn) ? "video/*" : c.getString(mimeColumn));
+                    v.put("duration", c.isNull(durationColumn) ? 0L : c.getLong(durationColumn));
+                    videos.put(v);
+                }
+                JSObject result = new JSObject();
+                result.put("videos", videos);
+                call.resolve(result);
+            } catch (Exception e) {
+                call.reject("Não foi possível listar os vídeos: " + e.getMessage());
+            }
+        }).start();
+    }
+
+    private androidx.activity.OnBackPressedCallback videoBack;
+
+    @PluginMethod
+    public void setVideoMode(PluginCall call) {
+        boolean open = Boolean.TRUE.equals(call.getBoolean("open", false));
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("Atividade indisponível");
+            return;
+        }
+        if (!(activity instanceof androidx.activity.ComponentActivity)) {
+            call.reject("A atividade não oferece controle do botão voltar");
+            return;
+        }
+        androidx.activity.ComponentActivity componentActivity =
+                (androidx.activity.ComponentActivity) activity;
+        activity.runOnUiThread(() -> {
+            if (videoBack == null) {
+                videoBack = new androidx.activity.OnBackPressedCallback(false) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        notifyListeners("videoBack", new JSObject());
+                    }
+                };
+                componentActivity.getOnBackPressedDispatcher().addCallback(componentActivity, videoBack);
+            }
+            videoBack.setEnabled(open);
+            if (!open) applyBrightness(activity, -1f);
+            call.resolve();
+        });
+    }
+
+    @Override
+    protected void handleOnStop() {
+        super.handleOnStop();
+        notifyListeners("videoStop", new JSObject());
+    }
+
+    private void applyBrightness(Activity activity, float value) {
+        android.view.WindowManager.LayoutParams params = activity.getWindow().getAttributes();
+        params.screenBrightness = value;
+        activity.getWindow().setAttributes(params);
+    }
+
+    @PluginMethod
+    public void resetBrightness(PluginCall call) {
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("Atividade indisponível");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            applyBrightness(activity, -1f);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void getLevels(PluginCall call) {
+        android.media.AudioManager audio = (android.media.AudioManager) getContext()
+                .getSystemService(Context.AUDIO_SERVICE);
+        int stream = android.media.AudioManager.STREAM_MUSIC;
+        double volume = audio == null || audio.getStreamMaxVolume(stream) == 0 ? 0.0
+                : audio.getStreamVolume(stream) / (double) audio.getStreamMaxVolume(stream);
+        double brightness = android.provider.Settings.System.getInt(
+                getContext().getContentResolver(),
+                android.provider.Settings.System.SCREEN_BRIGHTNESS, 128) / 255.0;
+        JSObject result = new JSObject();
+        result.put("volume", volume);
+        result.put("brilho", Math.min(1.0, brightness));
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void setLevel(PluginCall call) {
+        float value = Math.max(0.02f, Math.min(1f, call.getFloat("value", 0.5f)));
+        Activity activity = getActivity();
+        if ("brilho".equals(call.getString("type"))) {
+            if (activity == null) {
+                call.reject("Atividade indisponível");
+                return;
+            }
+            activity.runOnUiThread(() -> {
+                applyBrightness(activity, value);
+                call.resolve();
+            });
+            return;
+        }
+        android.media.AudioManager audio = (android.media.AudioManager) getContext()
+                .getSystemService(Context.AUDIO_SERVICE);
+        if (audio == null) {
+            call.reject("Controle de volume indisponível");
+            return;
+        }
+        int stream = android.media.AudioManager.STREAM_MUSIC;
+        audio.setStreamVolume(stream, Math.round(value * audio.getStreamMaxVolume(stream)), 0);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void enterPip(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 26) {
+            call.reject("A janela flutuante precisa do Android 8 ou superior.");
+            return;
+        }
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("Atividade indisponível");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                if (activity.enterPictureInPictureMode(
+                        new android.app.PictureInPictureParams.Builder().build())) {
+                    call.resolve();
+                } else {
+                    call.reject("Janela flutuante desativada no Android.");
+                }
+            } catch (Exception e) {
+                call.reject("Janela flutuante indisponível.");
+            }
+        });
+    }
+
+    @PluginMethod
+    public void setImmersive(PluginCall call) {
+        boolean value = Boolean.TRUE.equals(call.getBoolean("value", false));
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("Atividade indisponível");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            android.view.Window window = activity.getWindow();
+            if (Build.VERSION.SDK_INT >= 28) {
+                android.view.WindowManager.LayoutParams params = window.getAttributes();
+                params.layoutInDisplayCutoutMode = value
+                        ? android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                        : android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
+                window.setAttributes(params);
+            }
+            androidx.core.view.WindowInsetsControllerCompat bars =
+                    androidx.core.view.WindowCompat.getInsetsController(window, window.getDecorView());
+            int types = androidx.core.view.WindowInsetsCompat.Type.systemBars();
+            if (value) {
+                bars.setSystemBarsBehavior(androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                bars.hide(types);
+                android.view.View content = activity.findViewById(android.R.id.content);
+                androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content, (view, insets) ->
+                        new androidx.core.view.WindowInsetsCompat.Builder(insets)
+                                .setInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                                                | androidx.core.view.WindowInsetsCompat.Type.displayCutout(),
+                                        androidx.core.graphics.Insets.NONE)
+                                .setDisplayCutout(null)
+                                .build());
+                androidx.core.view.ViewCompat.requestApplyInsets(content);
+            } else {
+                bars.show(types);
+                android.view.View content = activity.findViewById(android.R.id.content);
+                androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content, null);
+                androidx.core.view.ViewCompat.requestApplyInsets(content);
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void setLandscape(PluginCall call) {
+        boolean value = Boolean.TRUE.equals(call.getBoolean("value", false));
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("Atividade indisponível");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            activity.setRequestedOrientation(value
+                    ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void videoThumbnail(PluginCall call) {
+        String uriValue = call.getString("uri", "");
+        String path = call.getString("path", "");
+        new Thread(() -> {
+            JSObject result = new JSObject();
+            android.graphics.Bitmap bitmap = null;
+            try {
+                if (Build.VERSION.SDK_INT >= 29 && !uriValue.isEmpty()) {
+                    bitmap = getContext().getContentResolver().loadThumbnail(
+                            Uri.parse(uriValue), new android.util.Size(512, 512), null);
+                } else if (!path.isEmpty()) {
+                    bitmap = android.media.ThumbnailUtils.createVideoThumbnail(
+                            path, android.provider.MediaStore.Images.Thumbnails.MINI_KIND);
+                }
+            } catch (Exception ignored) {}
+            if (bitmap != null) {
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, out);
+                result.put("image", android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP));
+                bitmap.recycle();
+            }
+            call.resolve(result);
+        }).start();
     }
 
     @PluginMethod

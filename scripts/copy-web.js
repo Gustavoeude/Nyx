@@ -22,6 +22,7 @@ const files = [
   "js/14-audio-extras.js",
   "js/15-idioma.js",
   "js/16-widgets.js",
+  "js/17-videos.js",
   "js/11-inicio-pwa.js",
   "style.css",
   "m3e-biblioteca.css",

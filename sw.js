@@ -1,5 +1,5 @@
 // Service worker: mantém os arquivos do player disponíveis offline.
-const CACHE = "aplicativo-reprodutor-musica-v101";
+const CACHE = "aplicativo-reprodutor-musica-v115";
 const APP_CACHE_PREFIX = "aplicativo-reprodutor-musica-v";
 const LEGACY_CACHE_NAMES = new Set(["musica-v26"]);
 const CORE = [
@@ -24,6 +24,7 @@ const CORE = [
   "js/14-audio-extras.js",
   "js/15-idioma.js",
   "js/16-widgets.js",
+  "js/17-videos.js",
   "js/11-inicio-pwa.js",
   "jsmediatags.min.js",
   "manifest.json",
