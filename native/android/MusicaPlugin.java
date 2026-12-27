@@ -654,6 +654,11 @@ public class MusicaPlugin extends Plugin {
         });
     }
 
+    private android.view.ViewTreeObserver.OnPreDrawListener semMargem;
+    private boolean fundoPreto;
+    private android.graphics.drawable.Drawable fundoDecor;
+    private android.graphics.drawable.Drawable fundoPai;
+
     @PluginMethod
     public void setImmersive(PluginCall call) {
         boolean value = Boolean.TRUE.equals(call.getBoolean("value", false));
@@ -674,24 +679,55 @@ public class MusicaPlugin extends Plugin {
             androidx.core.view.WindowInsetsControllerCompat bars =
                     androidx.core.view.WindowCompat.getInsetsController(window, window.getDecorView());
             int types = androidx.core.view.WindowInsetsCompat.Type.systemBars();
+            android.view.View content = activity.findViewById(android.R.id.content);
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content, (view, insets) -> {
+                if (!value) return androidx.core.view.ViewCompat.onApplyWindowInsets(view, insets);
+                return new androidx.core.view.WindowInsetsCompat.Builder(insets)
+                        .setInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                                        | androidx.core.view.WindowInsetsCompat.Type.displayCutout(),
+                                androidx.core.graphics.Insets.NONE)
+                        .setDisplayCutout(null)
+                        .build();
+            });
+            android.view.View webView = getBridge().getWebView();
+            android.view.View parent = webView != null && webView.getParent() instanceof android.view.View
+                    ? (android.view.View) webView.getParent() : null;
+            if (parent != null && semMargem != null) {
+                parent.getViewTreeObserver().removeOnPreDrawListener(semMargem);
+                semMargem = null;
+            }
+            if (parent != null && value) {
+                semMargem = () -> {
+                    if (parent.getPaddingLeft() == 0 && parent.getPaddingTop() == 0
+                            && parent.getPaddingRight() == 0 && parent.getPaddingBottom() == 0) return true;
+                    parent.setPadding(0, 0, 0, 0);
+                    return false;
+                };
+                parent.getViewTreeObserver().addOnPreDrawListener(semMargem);
+                parent.invalidate();
+            }
             if (value) {
                 bars.setSystemBarsBehavior(androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
                 bars.hide(types);
-                android.view.View content = activity.findViewById(android.R.id.content);
-                androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content, (view, insets) ->
-                        new androidx.core.view.WindowInsetsCompat.Builder(insets)
-                                .setInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()
-                                                | androidx.core.view.WindowInsetsCompat.Type.displayCutout(),
-                                        androidx.core.graphics.Insets.NONE)
-                                .setDisplayCutout(null)
-                                .build());
-                androidx.core.view.ViewCompat.requestApplyInsets(content);
             } else {
                 bars.show(types);
-                android.view.View content = activity.findViewById(android.R.id.content);
                 androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content, null);
-                androidx.core.view.ViewCompat.requestApplyInsets(content);
             }
+            if (parent != null) {
+                android.view.View decor = window.getDecorView();
+                if (value && !fundoPreto) {
+                    fundoDecor = decor.getBackground();
+                    fundoPai = parent.getBackground();
+                    decor.setBackgroundColor(android.graphics.Color.BLACK);
+                    parent.setBackgroundColor(android.graphics.Color.BLACK);
+                    fundoPreto = true;
+                } else if (!value && fundoPreto) {
+                    decor.setBackground(fundoDecor);
+                    parent.setBackground(fundoPai);
+                    fundoPreto = false;
+                }
+            }
+            androidx.core.view.ViewCompat.requestApplyInsets(content);
             call.resolve();
         });
     }
