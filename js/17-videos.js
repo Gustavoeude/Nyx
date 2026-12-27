@@ -86,8 +86,9 @@
     @keyframes vp-onda{to{-webkit-mask-position:32px 0;mask-position:32px 0}}
     .vp .vp-base .vp-onda input{position:absolute;inset:0;width:100%;height:100%;margin:0;background:none}
     @media (orientation:landscape){.vp .vp-base .vp-onda{margin:4px 0 10px}}
-    .videos-tela:has(.vp:not([hidden])){padding:0;background:#000}
-    .vp .vp-ui{left:env(safe-area-inset-left);right:env(safe-area-inset-right)}
+    .videos-tela:has(.vp:not([hidden])){position:fixed;inset:0;width:100vw;height:100dvh;margin:0;padding:0;background:#000;overflow:hidden}
+    .videos-tela:has(.vp:not([hidden])) .vp{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0}
+    .vp .vp-ui{left:0;right:0}
     .videos-topo{display:none!important}
     #videosPage .videos-lista{overflow:visible;padding:0 16px 24px}
     .videos-filtros{display:flex;gap:8px;padding:0 16px 16px}

@@ -659,6 +659,21 @@ public class MusicaPlugin extends Plugin {
     private android.graphics.drawable.Drawable fundoDecor;
     private android.graphics.drawable.Drawable fundoPai;
 
+    private void ajustarLayoutVideo(android.view.View webView, boolean imersivo) {
+        android.view.View atual = webView;
+        while (atual != null) {
+            atual.setPadding(0, 0, 0, 0);
+            android.view.ViewGroup.LayoutParams lp = atual.getLayoutParams();
+            if (lp instanceof android.view.ViewGroup.MarginLayoutParams) {
+                ((android.view.ViewGroup.MarginLayoutParams) lp).setMargins(0, 0, 0, 0);
+                atual.setLayoutParams(lp);
+            }
+            if (imersivo) atual.setBackgroundColor(android.graphics.Color.BLACK);
+            atual = atual.getParent() instanceof android.view.View
+                    ? (android.view.View) atual.getParent() : null;
+        }
+    }
+
     @PluginMethod
     public void setImmersive(PluginCall call) {
         boolean value = Boolean.TRUE.equals(call.getBoolean("value", false));
@@ -669,6 +684,7 @@ public class MusicaPlugin extends Plugin {
         }
         activity.runOnUiThread(() -> {
             android.view.Window window = activity.getWindow();
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, !value);
             if (Build.VERSION.SDK_INT >= 28) {
                 android.view.WindowManager.LayoutParams params = window.getAttributes();
                 params.layoutInDisplayCutoutMode = value
@@ -690,6 +706,7 @@ public class MusicaPlugin extends Plugin {
                         .build();
             });
             android.view.View webView = getBridge().getWebView();
+            if (webView != null) ajustarLayoutVideo(webView, value);
             android.view.View parent = webView != null && webView.getParent() instanceof android.view.View
                     ? (android.view.View) webView.getParent() : null;
             if (parent != null && semMargem != null) {
