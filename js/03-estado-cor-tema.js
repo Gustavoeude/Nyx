@@ -162,7 +162,7 @@ function applyPalette() {
     set("--glow", "hsl(" + h + " " + Math.min(sat + 15, 100) + "% 80% / .75)");
   }
 
-  const themeColor = !light && settings.amoled ? "#000000" : hsl(h, light ? k(0.3) : k(0.25), light ? 97 : 7);
+  const themeColor = !light && settings.amoled ? "#000000" : hsl(h, light ? k(0.3) : Math.min(sat + 15, 100), light ? 97 : 6);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", themeColor);
   syncSystemBars(themeColor, light);

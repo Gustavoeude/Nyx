@@ -67,6 +67,13 @@ let audioPermissionsChanged = false;
 audioPermissionsChanged = ensurePermission("android.permission.READ_EXTERNAL_STORAGE", 32) || audioPermissionsChanged;
 audioPermissionsChanged = ensurePermission("android.permission.READ_MEDIA_AUDIO", null) || audioPermissionsChanged;
 
+audioPermissionsChanged = ensurePermission("android.permission.READ_MEDIA_VIDEO", null) || audioPermissionsChanged;
+
+if (!xml.includes("android:supportsPictureInPicture")) {
+  xml = xml.replace("<activity", '<activity android:supportsPictureInPicture="true"');
+  fs.writeFileSync(manifestPath, xml);
+}
+
 const missingPermissions = [
   "android.permission.INTERNET",
   "android.permission.FOREGROUND_SERVICE",
